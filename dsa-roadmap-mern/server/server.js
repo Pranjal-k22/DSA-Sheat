@@ -88,6 +88,10 @@ app.use(errorHandler);
 const server = http.createServer(app);
 const io = initSocketServer(server);
 
+// Initialize Notification Service Socket & Smart Scheduler
+NotificationService.setSocketIO(io);
+NotificationService.startSmartScheduler();
+
 server.listen(PORT, () => {
   console.log(`🚀 Enterprise Express & Socket.IO Realtime Server running on http://localhost:${PORT}`);
 });

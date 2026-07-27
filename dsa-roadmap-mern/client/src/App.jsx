@@ -7,14 +7,18 @@ import { AuthModal } from './components/AuthModal';
 import { SessionExpiredModal } from './components/auth/SessionExpiredModal';
 import { AIAssistantDrawer } from './components/AIAssistantDrawer';
 import { StudyRoomModal } from './components/StudyRoomModal';
+import { NotificationCenter } from './components/NotificationCenter';
 import { useRoadmap } from './context/RoadmapContext';
+import { useAuth } from './context/AuthContext';
 
 export function AppContent() {
   const { roadmapData } = useRoadmap();
+  const { user } = useAuth();
   const [activeNote, setActiveNote] = useState(null); // { id, name }
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
   const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
+  const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
 
   const handleOpenNote = (id, name) => {
     setActiveNote({ id, name });
@@ -22,7 +26,10 @@ export function AppContent() {
 
   return (
     <div className="container">
-      <Header onOpenAuthModal={() => setIsAuthModalOpen(true)} />
+      <Header
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        onOpenNotificationCenter={() => setIsNotificationCenterOpen(true)}
+      />
       <ControlsBar />
 
       <div id="sheet-content">
@@ -84,6 +91,7 @@ export function AppContent() {
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
       <AIAssistantDrawer isOpen={isAiDrawerOpen} onClose={() => setIsAiDrawerOpen(false)} />
       <StudyRoomModal isOpen={isRoomModalOpen} onClose={() => setIsRoomModalOpen(false)} />
+      <NotificationCenter user={user} isOpen={isNotificationCenterOpen} onClose={() => setIsNotificationCenterOpen(false)} />
       <SessionExpiredModal />
     </div>
   );

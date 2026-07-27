@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRoadmap } from '../context/RoadmapContext';
 import { analyticsApi } from '../api/analyticsApi';
+import { NotificationBell } from './NotificationBell';
 
-export const Header = ({ onOpenAuthModal }) => {
+export const Header = ({ onOpenAuthModal, onOpenNotificationCenter }) => {
   const { user, logout } = useAuth();
   const { roadmapData, progress, themeMode, toggleTheme } = useRoadmap();
   const [statsData, setStatsData] = useState(null);
@@ -68,6 +69,8 @@ export const Header = ({ onOpenAuthModal }) => {
           <button className="btn-theme-toggle" onClick={toggleTheme}>
             {themeMode === 'light' ? '☀️ Light Mode' : '🌙 Dark Mode'}
           </button>
+
+          <NotificationBell user={user} onOpenNotificationCenter={onOpenNotificationCenter} />
 
           <div className="stats-row">
             <div className="stat-box solved">
