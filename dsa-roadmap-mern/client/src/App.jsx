@@ -4,6 +4,7 @@ import { ControlsBar } from './components/ControlsBar';
 import { StepAccordion } from './components/StepAccordion';
 import { NotesDrawer } from './components/NotesDrawer';
 import { AuthModal } from './components/AuthModal';
+import { SessionExpiredModal } from './components/auth/SessionExpiredModal';
 import { useRoadmap } from './context/RoadmapContext';
 
 export function AppContent() {
@@ -34,6 +35,7 @@ export function AppContent() {
 
       <NotesDrawer activeNote={activeNote} onClose={() => setActiveNote(null)} />
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+      <SessionExpiredModal />
     </div>
   );
 }

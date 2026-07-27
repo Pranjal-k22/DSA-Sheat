@@ -3,13 +3,14 @@ import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 
 export const AuthModal = ({ isOpen, onClose }) => {
-  const { login, register, loginWithGoogle, loginAsGuest } = useAuth();
+  const { user, isGuest, login, register, loginWithGoogle, loginAsGuest, upgradeGuest } = useAuth();
   const [activeTab, setActiveTab] = useState('login');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [googleModalEmail, setGoogleModalEmail] = useState('');
   const [showFastGooglePrompt, setShowFastGooglePrompt] = useState(false);
 
@@ -18,9 +19,26 @@ export const AuthModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
+  const calculatePasswordStrength = (pass) => {
+    if (!pass) return { label: 'None', color: '#6b7280', pct: 0 };
+    let score = 0;
+    if (pass.length >= 8) score++;
+    if (/[A-Z]/.test(pass)) score++;
+    if (/[a-z]/.test(pass)) score++;
+    if (/\d/.test(pass)) score++;
+    if (/[@$!%*?&_\-#^()+=~`<>,.:;/{}\\|]/.test(pass)) score++;
+
+    if (score <= 2) return { label: 'Weak ⚠️', color: '#ef4444', pct: 33 };
+    if (score === 3 || score === 4) return { label: 'Good 👍', color: '#f59e0b', pct: 66 };
+    return { label: 'Strong 💪 (Enterprise Grade)', color: '#10b981', pct: 100 };
+  };
+
+  const strength = calculatePasswordStrength(password);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setSuccessMsg('');
     const res = await login(username, password);
     if (res.success) {
       onClose();
@@ -32,10 +50,20 @@ export const AuthModal = ({ isOpen, onClose }) => {
   const handleRegister = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (email && !email.includes('@')) {
-      setErrorMsg('Please enter a valid Gmail / Email address');
+    setSuccessMsg('');
+
+    if (isGuest) {
+      // Upgrade guest account without losing transient data
+      const res = await upgradeGuest(name, username, email, password);
+      if (res.success) {
+        setSuccessMsg('Guest account successfully upgraded to permanent account! 🎉');
+        setTimeout(() => onClose(), 1500);
+      } else {
+        setErrorMsg(res.message || 'Guest account upgrade failed');
+      }
       return;
     }
+
     const res = await register(name, username, email, password);
     if (res.success) {
       onClose();
@@ -85,13 +113,21 @@ export const AuthModal = ({ isOpen, onClose }) => {
     <div className="modal-overlay active">
       <div className="modal-card">
         <div className="modal-header">
-          <div className="modal-title">Sign In / Register - DSA Tracker</div>
+          <div className="modal-title">
+            {isGuest ? '🥷 Upgrade Guest Account to Permanent' : 'Sign In / Register - DSA Tracker'}
+          </div>
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
 
+        {isGuest && (
+          <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '10px', fontSize: '0.82rem', color: '#10b981', marginBottom: '14px' }}>
+            💡 You are currently using a <strong>Guest Session</strong>. Upgrading will preserve all your solved problems, timers, and notes seamlessly!
+          </div>
+        )}
+
         {/* Google Authentication Section */}
         <div className="google-auth-container">
-          <div className="google-auth-title">✨ Google Authentication & 1-Click Sign-In</div>
+          <div className="google-auth-title">✨ Google OAuth 2.0 & 1-Click Sign-In</div>
           
           {isPlaceholderClientId && (
             <div style={{
@@ -105,8 +141,8 @@ export const AuthModal = ({ isOpen, onClose }) => {
               textAlign: 'left',
               lineHeight: '1.4'
             }}>
-              💡 <strong>Note on Google OAuth Key:</strong> To use Google's official popup login, replace <code>VITE_GOOGLE_CLIENT_ID</code> in <code>client/.env</code> with your Google Cloud Client ID. <br/>
-              👉 <strong>In the meantime, click below to test 1-Click Gmail Login instantly:</strong>
+              💡 <strong>Note on Google OAuth Key:</strong> To test popup OAuth login, set <code>VITE_GOOGLE_CLIENT_ID</code> in <code>client/.env</code>. <br/>
+              👉 <strong>Or click 1-Click Instant Gmail Sign-In below:</strong>
             </div>
           )}
 
@@ -177,27 +213,33 @@ export const AuthModal = ({ isOpen, onClose }) => {
         </div>
 
         <div className="auth-divider">
-          <span>OR WITH USERNAME & PASSWORD</span>
+          <span>OR WITH CREDENTIALS</span>
         </div>
 
         <div className="auth-tabs">
           <button
             className={`auth-tab ${activeTab === 'login' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('login'); setErrorMsg(''); }}
+            onClick={() => { setActiveTab('login'); setErrorMsg(''); setSuccessMsg(''); }}
           >
             Login
           </button>
           <button
             className={`auth-tab ${activeTab === 'register' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('register'); setErrorMsg(''); }}
+            onClick={() => { setActiveTab('register'); setErrorMsg(''); setSuccessMsg(''); }}
           >
-            Register with Gmail
+            {isGuest ? 'Upgrade Account' : 'Register with Email'}
           </button>
         </div>
 
         {errorMsg && (
           <div className="auth-error-badge">
             ⚠️ {errorMsg}
+          </div>
+        )}
+
+        {successMsg && (
+          <div style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', padding: '10px', borderRadius: '8px', marginBottom: '12px', fontSize: '0.85rem' }}>
+            {successMsg}
           </div>
         )}
 
@@ -238,7 +280,7 @@ export const AuthModal = ({ isOpen, onClose }) => {
               />
             </div>
             <div className="form-group">
-              <label>Gmail / Email Address</label>
+              <label>Email Address</label>
               <input
                 type="email"
                 required
@@ -258,7 +300,7 @@ export const AuthModal = ({ isOpen, onClose }) => {
               />
             </div>
             <div className="form-group">
-              <label>Password</label>
+              <label>Password (Min 8 chars, 1 uppercase, 1 number, 1 special char)</label>
               <input
                 type="password"
                 required
@@ -266,13 +308,26 @@ export const AuthModal = ({ isOpen, onClose }) => {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Choose password..."
               />
+              {password && (
+                <div style={{ marginTop: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: strength.color }}>
+                    <span>Password Strength:</span>
+                    <strong>{strength.label}</strong>
+                  </div>
+                  <div style={{ width: '100%', height: '4px', background: 'rgba(255,255,255,0.1)', borderRadius: '2px', marginTop: '3px' }}>
+                    <div style={{ width: `${strength.pct}%`, height: '100%', background: strength.color, borderRadius: '2px', transition: 'width 0.3s' }}></div>
+                  </div>
+                </div>
+              )}
             </div>
-            <button type="submit" className="btn-submit">Create Account with Gmail</button>
+            <button type="submit" className="btn-submit">
+              {isGuest ? 'Save & Upgrade Account' : 'Create Enterprise Account'}
+            </button>
           </form>
         )}
 
         <div className="demo-users-box">
-          <div className="demo-title">⚡ Instant 1-Click Access & Guest Session</div>
+          <div className="demo-title">⚡ Instant Quick Access</div>
           <div className="demo-btn-group">
             <button className="demo-btn" onClick={() => handleQuickDemo('alex_sde', 'password123')}>👨‍💻 Alex (SDE)</button>
             <button className="demo-btn" onClick={() => handleFastGoogleLogin('google.aspirant@gmail.com')}>🌐 Google User</button>
