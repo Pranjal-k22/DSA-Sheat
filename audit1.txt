@@ -1,0 +1,405 @@
+Viewed main.jsx:1-22
+Viewed .env:1-5
+Viewed .env:1-2
+Viewed index.html:1-16
+
+# 🏛️ Google Staff Engineering Architecture Audit
+**Project**: DSA Roadmap MERN Platform  
+**Target Domain**: Production Readiness, High Scalability & System Integrity Audit  
+**Auditor**: Staff Software Engineer & Systems Architect  
+**Status**: COMPLETE (Pre-Implementation Architectural Review)  
+
+---
+
+# PHASE 1: PROJECT STRUCTURE
+
+```
+dsa-roadmap-mern/
+├── client/                                  # Frontend Single Page Application (Vite + React)
+│   ├── .env                                 # Public Environment Configurations (OAuth Keys)
+│   ├── index.html                           # DOM Root Document & Google Fonts Loading
+│   ├── package.json                         # Client Dependencies (React, @react-oauth/google, Vite)
+│   ├── vite.config.js                       # Vite Bundler Setup & Express API Proxy (/api -> :5000)
+│   └── src/                                 # Application Source Code
+│       ├── main.jsx                         # Application Entry Point & React Root Mount
+│       ├── App.jsx                          # Main Component Shell & Modal Orchestration
+│       ├── index.css                        # Design System, Glassmorphism CSS & Theme Tokens
+│       ├── components/                      # Presentational & Interactive UI Components
+│       │   ├── Header.jsx                   # Statistics Header, Progress Bar & Profile Display
+│       │   ├── ControlsBar.jsx              # Global Search Input & Filter Selector
+│       │   ├── StepAccordion.jsx            # Section Accordion Wrapper & Step Progress Math
+│       │   ├── SubtopicCard.jsx             # Problem Table Layout Container
+│       │   ├── ProblemRow.jsx               # Problem Table Row, Stopwatch & Practice Links
+│       │   ├── NotesDrawer.jsx              # Notes Editor Modal & Complexity Selector
+│       │   └── AuthModal.jsx                # OAuth, Fast-Login & Credential Auth Modal
+│       ├── context/                         # Global State Providers
+│       │   ├── AuthContext.jsx              # Authentication State, User Credentials & Tokens
+│       │   └── RoadmapContext.jsx           # Global Progress, Notes, Timers & Theme State
+│       └── data/                            # Static Content Resources
+│           └── roadmapData.js               # Hierarchical DSA Problem Dataset (TakeUForward Spec)
+└── server/                                  # Backend API Application (Node.js + Express)
+    ├── .env                                 # Server Environment Variables (DB URI, Secrets, OAuth)
+    ├── package.json                         # Server Dependencies (Express, Mongoose, JWT, Bcrypt)
+    ├── server.js                            # Express Application Bootstrap & Middleware Setup
+    ├── config/                              # Infrastructure Configuration
+    │   └── db.js                            # MongoDB Mongoose Connection Pool Setup
+    ├── middleware/                          # HTTP Request Interceptors
+    │   └── authMiddleware.js                # JWT Verification & Request User Hydration
+    ├── models/                              # MongoDB Schema Declarations
+    │   ├── User.js                          # User Account Schema & Password Hashing Hooks
+    │   ├── Progress.js                      # User Problem Progress Map Schema
+    │   ├── Note.js                          # User Notes & Complexity Schema
+    │   └── Timer.js                         # Problem Elapsed Time Schema
+    └── routes/                              # REST API Route Definitions
+        ├── authRoutes.js                    # Auth Endpoints (/register, /login, /google, /guest)
+        ├── progressRoutes.js                # Progress Queries & Updates (/api/progress)
+        ├── noteRoutes.js                    # Notes Queries & Updates (/api/notes)
+        └── timerRoutes.js                   # Timer Queries & Updates (/api/timers)
+```
+
+### Folder Responsibilities & Coupling Analysis
+
+1. **`client/src/context/`**: 
+   - **Responsibility**: Manages all shared application state (Auth, Progress, Notes, Timers, Search, Theme).
+   - **Coupling**: Tight coupling between `RoadmapContext` and `AuthContext`. `RoadmapContext` directly consumes `user` and `token` from `AuthContext` to attach Authorization headers to API requests.
+   - **Problem**: Missing clean API abstraction layer (`services/api.js`). Network fetch calls are executed directly inside `useEffect` and event handlers within context files.
+
+2. **`client/src/components/`**:
+   - **Responsibility**: Renders UI elements and captures user interaction.
+   - **Coupling**: High coupling to `RoadmapContext` and `AuthContext`. `ProblemRow`, `SubtopicCard`, `StepAccordion`, and `Header` read and mutate state directly via `useRoadmap()`.
+   - **Problem**: Incomplete separation of container and presentational components. Components recalculate filtering and step stats on every render pass.
+
+3. **`server/routes/` & `server/models/`**:
+   - **Responsibility**: Endpoint routing, request handling, business logic, fallback in-memory stores, and database persistence.
+   - **Coupling**: Controller logic is directly embedded within route handler files (`authRoutes.js`, `progressRoutes.js`, `noteRoutes.js`, `timerRoutes.js`) without a distinct `controllers/` directory layer.
+   - **Problem**: Route handlers double as controller implementations and manage mock in-memory fallback stores (`mockUsers`, `mockProgressStore`, `mockNotesStore`, `mockTimerStore`), creating duplicated logic between database queries and mock fallbacks.
+
+---
+
+# PHASE 2: APPLICATION FLOW
+
+### Client Application Startup Sequence
+```
+Browser Requests '/' 
+  └─► Server returns index.html
+       └─► Browser executes main.jsx
+            └─► ReactDOM.createRoot() mounts <React.StrictMode>
+                 └─► <GoogleOAuthProvider clientId="...">
+                      └─► <AuthProvider>
+                           │    ├─► Reads 'dsa_mern_user' & 'dsa_mern_token' from localStorage
+                           │    └─► Sets initial user & token state
+                           └─► <RoadmapProvider>
+                                │    ├─► Reads 'dsa_theme_mode' from localStorage & sets body class
+                                │    └─► useEffect triggers on user/token:
+                                │         ├─► GET /api/progress (Bearer Token)
+                                │         ├─► GET /api/notes    (Bearer Token)
+                                │         └─► GET /api/timers   (Bearer Token)
+                                └─► <App>
+                                     └─► <AppContent>
+                                          ├─► Renders <Header> (calculates solved metrics)
+                                          ├─► Renders <ControlsBar> (search & filter UI)
+                                          ├─► Maps roadmapData -> <StepAccordion>
+                                          │    └─► Filters & Renders <SubtopicCard>
+                                          │         └─► Renders <ProblemRow> per item
+                                          ├─► Renders <NotesDrawer> (hidden by default)
+                                          └─► Renders <AuthModal> (hidden by default)
+```
+
+---
+
+# PHASE 3: AUTHENTICATION AUDIT
+
+### Auth Mechanics
+- **JWT Secret**: Reads `process.env.JWT_SECRET` with default fallback string `'dsa_roadmap_super_secret_jwt_key_2026'`.
+- **Token Storage**: Plaintext storage in browser `localStorage` (`dsa_mern_token`).
+- **Google OAuth**: Integrates `@react-oauth/google` on the client and `google-auth-library` (`OAuth2Client`) on the server. Includes fallback manual JWT payload decoding if Client ID is unconfigured.
+- **Guest Auth**: Generates transient usernames (`guest_XXXX`) with token prefix `guest_token_`.
+
+### Critical Security Vulnerabilities Found
+
+> [!CAUTION]
+> **1. Authentication Bypass in `authMiddleware.js` (CRITICAL)**
+> In [authMiddleware.js (Lines 25-28)](file:///c:/Users/pc/Desktop/DSA%20SHEAT%20TODO/dsa-roadmap-mern/server/middleware/authMiddleware.js#L25-L28):
+> ```javascript
+> } catch (error) {
+>   // Fallback dev decode
+>   req.user = { id: 'alex_sde', username: 'alex_sde', name: 'Alex - SDE Aspirant', avatar: '👨‍💻' };
+>   return next();
+> }
+> ```
+> **Risk**: Any invalid, corrupted, or expired JWT token triggers an exception in `jwt.verify`, which is swallowed by the catch block. The server assigns the request identity as user `alex_sde` and permits access to protected endpoints (`/api/progress`, `/api/notes`, `/api/timers`). This allows total authentication bypass.
+
+> [!WARNING]
+> **2. Hardcoded Fallback Secrets**
+> Both `authRoutes.js` and `authMiddleware.js` default to a hardcoded JWT secret string when `process.env.JWT_SECRET` is omitted. Tokens forged using this public key will be accepted.
+
+> [!WARNING]
+> **3. Client-Side XSS Exposure via `localStorage`**
+> JWT tokens are stored in `localStorage`. Any Cross-Site Scripting (XSS) vulnerability would allow arbitrary scripts to extract user JWT tokens.
+
+> [!NOTE]
+> **4. Lack of Token Refresh & Revocation Infrastructure**
+> Tokens are signed with a 30-day expiration window without refresh token rotation or revocation blacklists.
+
+---
+
+# PHASE 4: ROADMAP ENGINE AUDIT
+
+### Data Organization & Hierarchical Structure
+The dataset in [roadmapData.js](file:///c:/Users/pc/Desktop/DSA%20SHEAT%20TODO/dsa-roadmap-mern/client/src/data/roadmapData.js) consists of 4 main sections, subtopics, and individual problems.
+
+```
+roadmapData [Array]
+ └── Section [Object] { step, sectionTitle, description, topics }
+      └── Topic [Object] { id, name, problems }
+           └── Problem [Object] { name, difficulty, status, link1, link2, link3 }
+```
+
+### Problem ID Resolution Mechanics
+Problem IDs are dynamically computed at runtime using array index coordinates:
+$$\text{Problem ID} = \text{prob\_s}\{\text{secIdx}\}\_\text{t}\{\text{topIdx}\}\_\text{p}\{\text{probIdx}\}$$
+
+> [!WARNING]
+> **Structural Integrity Defect (ID Instability)**
+> Because problem keys are bound to index coordinates (`prob_s0_t0_p0`), any insertion, deletion, or reordering of problems in `roadmapData.js` will cause user progress, notes, and timers to map to incorrect problems.
+
+### Metric Calculation Logic
+In [Header.jsx](file:///c:/Users/pc/Desktop/DSA%20SHEAT%20TODO/dsa-roadmap-mern/client/src/components/Header.jsx#L14-L27):
+```javascript
+roadmapData.forEach((sec, secIdx) => {
+  sec.topics.forEach((topic, topIdx) => {
+    topic.problems.forEach((prob, probIdx) => {
+      const id = `prob_s${secIdx}_t${topIdx}_p${probIdx}`;
+      const currentStatus = progress[id] || prob.status || 'todo';
+      totalProblems++;
+      if (currentStatus === 'completed') completedProblems++;
+      ...
+    });
+  });
+});
+```
+**Performance Impact**: Every state update in `progress` forces a complete 3-level nested iteration loop over the entire problem dataset on every render pass of `Header`, `StepAccordion`, and `SubtopicCard`.
+
+---
+
+# PHASE 5: STATE MANAGEMENT AUDIT
+
+```
+                        ┌──────────────────┐
+                        │   localStorage   │
+                        └────────┬─────────┘
+                                 │ Hydrate
+                        ┌────────▼─────────┐
+                        │   AuthContext    │
+                        └────────┬─────────┘
+                                 │ user, token
+                        ┌────────▼─────────┐
+                        │  RoadmapContext  │
+                        └────────┬─────────┘
+         ┌───────────────────────┼───────────────────────┐
+         │                       │                       │
+┌────────▼─────────┐   ┌─────────▼────────┐    ┌──────────▼─────────┐
+│     Header       │   │   ControlsBar    │    │   StepAccordion    │
+└──────────────────┘   └──────────────────┘    └──────────┬─────────┘
+                                                          │
+                                               ┌──────────▼─────────┐
+                                               │   SubtopicCard     │
+                                               └──────────┬─────────┘
+                                                          │
+                                               ┌──────────▼─────────┐
+                                               │    ProblemRow      │
+                                               └────────────────────┘
+```
+
+### State Duplication & Rerender Flaws
+1. **Unmemoized Context Value**: `RoadmapContext.Provider` passes a newly instantiated object literal on every render. All consuming components re-render whenever any state property (e.g. `searchQuery` or a single timer tick) changes.
+2. **Missing Input Debouncing**: Typing in the search input in `ControlsBar` immediately updates `searchQuery`, triggering a full re-evaluation of all section, topic, and problem visibility filters across the DOM on every keystroke.
+
+---
+
+# PHASE 6: BACKEND API AUDIT
+
+### Complete API Specification Matrix
+
+| Endpoint | Method | Purpose | Auth Required | Request Body / Parameters | Response Payload | HTTP Codes | Performance Concerns |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `/api/auth/register` | `POST` | User Registration | No | `{ name, username, email, password }` | `{ token, user }` | 201, 400 | In-memory fallback mutation on DB error |
+| `/api/auth/login` | `POST` | User Authentication | No | `{ username, password }` | `{ token, user }` | 200, 401 | Unindexed search on username OR email |
+| `/api/auth/google` | `POST` | Google OAuth Login | No | `{ credential, googleUser }` | `{ token, user }` | 200, 400, 500 | Linear while loop for username collision |
+| `/api/auth/guest` | `POST` | Guest Access | No | None | `{ token, user }` | 200 | Generates unverified mock tokens |
+| `/api/auth/me` | `GET` | Current Profile | Yes (Bearer) | Headers: Authorization | `{ user }` | 200, 401 | Decodes token without DB user check |
+| `/api/progress` | `GET` | Fetch Progress Map | Yes (Bearer) | Headers: Authorization | `{ [problemId]: status }` | 200, 401 | Unindexed query on `userId` |
+| `/api/progress/update`| `POST` | Upsert Progress | Yes (Bearer) | `{ problemId, status }` | `{ success, problemId, status }` | 200, 400, 401 | `findOneAndUpdate` with `upsert: true` |
+| `/api/notes` | `GET` | Fetch All Notes | Yes (Bearer) | Headers: Authorization | `{ [problemId]: noteObj }` | 200, 401 | Unindexed query on `userId` |
+| `/api/notes/update` | `POST` | Upsert Note | Yes (Bearer) | `{ problemId, content, timeComp, spaceComp }` | `{ success, ...noteObj }` | 200, 400, 401 | `findOneAndUpdate` with `upsert: true` |
+| `/api/timers` | `GET` | Fetch All Timers | Yes (Bearer) | Headers: Authorization | `{ [problemId]: seconds }` | 200, 401 | Unindexed query on `userId` |
+| `/api/timers/update` | `POST` | Upsert Timer Value | Yes (Bearer) | `{ problemId, seconds }` | `{ success, problemId, seconds }` | 200, 400, 401 | High write frequency (1 request/sec) |
+
+---
+
+# PHASE 7: DATABASE AUDIT
+
+### Data Models & Schemas
+
+```
+┌─────────────────────────┐       ┌─────────────────────────┐
+│       User Schema       │       │     Progress Schema     │
+├─────────────────────────┤       ├─────────────────────────┤
+│ _id: ObjectId           │       │ _id: ObjectId           │
+│ name: String            │       │ userId: String          │
+│ username: String        │◄┐     │ problemId: String       │
+│ email: String           │ │     │ status: String          │
+│ password: String        │ │     │ timestamps: true        │
+│ googleId: String        │ │     └─────────────────────────┘
+│ authProvider: String    │ │
+│ avatar: String          │ │     ┌─────────────────────────┐
+│ isGuest: Boolean        │ │     │       Note Schema       │
+│ timestamps: true        │ │     ├─────────────────────────┤
+└─────────────────────────┘ │     │ _id: ObjectId           │
+                            ├────┤ userId: String          │
+                            │     │ problemId: String       │
+                            │     │ content: String         │
+                            │     │ timeComp: String        │
+                            │     │ spaceComp: String       │
+                            │     │ timestamps: true        │
+                            │     └─────────────────────────┘
+                            │
+                            │     ┌─────────────────────────┐
+                            │     │      Timer Schema       │
+                            │     ├─────────────────────────┤
+                            └────┤ _id: ObjectId           │
+                                  │ userId: String          │
+                                  │ problemId: String       │
+                                  │ seconds: Number         │
+                                  │ timestamps: true        │
+                                  └─────────────────────────┘
+```
+
+### Structural Database Weaknesses
+1. **Missing Compound Unique Indexes**:
+   - `Progress`, `Note`, and `Timer` schemas query on `{ userId, problemId }`. Without compound indexes `schema.index({ userId: 1, problemId: 1 }, { unique: true })`, MongoDB performs full collection scans ($O(N)$) for every update.
+2. **String-Based Foreign Keys**:
+   - Collections reference `userId` as a plain `String` storing the username, rather than an `ObjectId` ref targeting `User._id`. Relational updates (e.g. username changes) break data linkage across collections.
+
+---
+
+# PHASE 8: TIMER SYSTEM AUDIT
+
+```
+ProblemRow Button Click (Play)
+  └─► RoadmapContext.toggleSolveTimer(problemId)
+       └─► setInterval(fn, 1000)
+            │
+            ├─► Every 1 Second:
+            │    ├─► setTimers(prev => prev + 1)
+            │    └─► updateTimer(problemId, seconds)
+            │         └─► HTTP POST /api/timers/update  <-- HIGH NETWORK OVERHEAD
+            │
+            └─► ProblemRow Button Click (Pause)
+                 └─► clearInterval(activeTimer)
+```
+
+> [!CAUTION]
+> **Critical Architectural Defect: High Network Traffic**
+> Executing an HTTP POST request to `/api/timers/update` every 1,000 milliseconds for every active timer creates extreme network and database strain. 1,000 active users running timers generate **1,000 write operations per second** to MongoDB.
+
+---
+
+# PHASE 9: NOTES SYSTEM AUDIT
+
+- **Debounce Logic**: [NotesDrawer.jsx (Lines 39-44)](file:///c:/Users/pc/Desktop/DSA%20SHEAT%20TODO/dsa-roadmap-mern/client/src/components/NotesDrawer.jsx#L39-L44) implements an 800ms debounce timer via `useRef(null)`.
+- **Fields Persisted**: `content` (markdown text), `timeComp` (e.g. `O(N)`), `spaceComp` (e.g. `O(1)`).
+- **Data Model Mismatch**: If `notes[problemId]` contains legacy string data, `NotesDrawer.jsx` normalizes it to `{ content: string, timeComp: 'O(N)', spaceComp: 'O(1)' }`.
+
+---
+
+# PHASE 10: PERFORMANCE AUDIT
+
+- **Expensive Render Cycles**: Changing search query re-renders every `StepAccordion`, `SubtopicCard`, and `ProblemRow` without virtualization.
+- **Unmemoized Calculations**: Overall stats (Solved, Revision, Starred) are computed during render instead of being wrapped in `useMemo`.
+- **DOM Attribute Warnings**: Components use `class=` instead of `className=`, generating React console overhead.
+
+### Performance Score: **4.5 / 10**
+
+---
+
+# PHASE 11: SECURITY AUDIT
+
+```
+Vulnerability                                Severity   Impact
+---------------------------------------------------------------------------------------------
+1. Auth Middleware Catch Bypass              CRITICAL   Full auth bypass via invalid JWT
+2. Plaintext JWT Storage in localStorage     HIGH       Token theft via XSS
+3. Unindexed / Unsanitized Auth Queries      MEDIUM     NoSQL Injection risk on login
+4. Missing Rate Limiting                     MEDIUM     Brute force login vulnerability
+5. Public Default JWT Secret Fallback        HIGH       Token forgery when env is missing
+```
+
+### Security Score: **3.5 / 10**
+
+---
+
+# PHASE 12: SCALABILITY AUDIT
+
+- **100 Concurrent Users**: Backend handles traffic; MongoDB connection pool manages queries smoothly.
+- **1,000 Concurrent Users**: System degraded. Timer updates generate 1,000 write req/sec, exhausting MongoDB connections and CPU due to missing indexes on `userId`.
+- **10,000+ Concurrent Users**: System failure without Redis caching, debounced timer sync, and database index optimization.
+
+### Scalability Score: **3.0 / 10**
+
+---
+
+# PHASE 13: CODE QUALITY AUDIT
+
+- **Strengths**: Clean file organization, intuitive visual layout, responsive CSS token system.
+- **Weaknesses**: Controller logic placed directly inside route handlers, raw `class=` JSX warnings, lack of custom hooks for API calls, index-based problem IDs.
+
+### Code Quality Score: **5.5 / 10**
+
+---
+
+# PHASE 14: USER EXPERIENCE AUDIT
+
+- **Strengths**: Dark/Light mode toggle, integrated stopwatch, note drawer with time/space complexity selectors, platform link icons.
+- **Weaknesses**: Timer state resets on page refresh; mobile tables require horizontal scrolling.
+
+### User Experience Score: **7.0 / 10**
+
+---
+
+# PHASE 15: FINAL ARCHITECTURE AUDIT REPORT
+
+### Score Summary
+
+```
+   Architecture        :  5.0 / 10  █████▒▒▒▒▒
+   Security            :  3.5 / 10  ███▌▒▒▒▒▒▒
+   Performance         :  4.5 / 10  ████▌▒▒▒▒▒
+   Maintainability     :  5.5 / 10  █████▌▒▒▒▒
+   Scalability         :  3.0 / 10  ███▒▒▒▒▒▒▒
+   User Experience     :  7.0 / 10  ███████▒▒▒
+   Production Readiness:  3.5 / 10  ███▌▒▒▒▒▒▒
+```
+
+---
+
+### Prioritized Engineering Improvement Plan
+
+#### Priority 0 (Critical Security & Crash Fixes)
+1. **Fix Auth Middleware**: Remove default `alex_sde` mock user fallback inside `authMiddleware.js` catch block; return `401 Unauthorized` on invalid tokens.
+2. **Batch Timer Network Calls**: Remove `updateTimer` call from 1-second `setInterval` tick inside `RoadmapContext.jsx`. Sync timer state to backend only on Pause, Reset, or Page Exit.
+3. **Fix React JSX Warnings**: Replace all `class=` attributes with `className=` across `ControlsBar.jsx`, `StepAccordion.jsx`, `SubtopicCard.jsx`, and `ProblemRow.jsx`.
+
+#### Priority 1 (Data Integrity & Database Optimization)
+4. **Stable Problem IDs**: Replace index-based IDs (`prob_s0_t0_p0`) with permanent static slug keys in `roadmapData.js`.
+5. **Add Compound Database Indexes**: Add `{ userId: 1, problemId: 1 }` unique compound indexes to `Progress`, `Note`, and `Timer` Mongoose schemas.
+6. **Separate Controllers from Routes**: Refactor route handlers into dedicated controller files (`controllers/authController.js`, etc.).
+
+#### Priority 2 (Performance & Scalability Enhancements)
+7. **Memoize Context & Computations**: Wrap `RoadmapContext` provider value in `useMemo` and memoize statistics computation in `Header.jsx`.
+8. **Debounce Search Filtering**: Add 200ms debounce to search query state in `ControlsBar.jsx`.
+9. **HttpOnly Cookie Auth**: Transition JWT storage from `localStorage` to secure `HttpOnly` cookies.
+
+---
+
+*This architecture audit complete report is ready for team review before any code modifications commence.*
