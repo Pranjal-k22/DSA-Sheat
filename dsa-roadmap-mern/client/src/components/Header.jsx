@@ -1,10 +1,26 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRoadmap } from '../context/RoadmapContext';
+import { analyticsApi } from '../api/analyticsApi';
 
 export const Header = ({ onOpenAuthModal }) => {
   const { user, logout } = useAuth();
   const { roadmapData, progress, themeMode, toggleTheme } = useRoadmap();
+  const [statsData, setStatsData] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (user) {
+      analyticsApi.getDashboard()
+        .then(res => {
+          if (isMounted && res.success && res.data?.stats) {
+            setStatsData(res.data.stats);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => { isMounted = false; };
+  }, [user, progress]);
 
   let totalProblems = 0;
   let completedProblems = 0;
@@ -14,12 +30,16 @@ export const Header = ({ onOpenAuthModal }) => {
   roadmapData.forEach((sec, secIdx) => {
     sec.topics.forEach((topic, topIdx) => {
       topic.problems.forEach((prob, probIdx) => {
-        const id = `prob_s${secIdx}_t${topIdx}_p${probIdx}`;
-        const currentStatus = progress[id] || prob.status || 'todo';
+        const id = prob.id || prob.legacyId || `prob_s${secIdx}_t${topIdx}_p${probIdx}`;
+        const currentStatus = progress[id] || progress[prob.legacyId] || prob.status || 'todo';
         totalProblems++;
-        if (currentStatus === 'completed') completedProblems++;
-        else if (currentStatus === 'revision') revisionProblems++;
-        else if (currentStatus === 'starred') starredProblems++;
+        if (currentStatus === 'completed' || currentStatus === 'SOLVED' || currentStatus === 'OPTIMIZED' || currentStatus === 'MASTERED') {
+          completedProblems++;
+        } else if (currentStatus === 'revision') {
+          revisionProblems++;
+        } else if (currentStatus === 'starred') {
+          starredProblems++;
+        }
       });
     });
   });
@@ -33,9 +53,14 @@ export const Header = ({ onOpenAuthModal }) => {
           <h1>
             ⚡ Pattern DSA Roadmap MERN
             <span className="badge-tag">TakeUForward Spec</span>
+            {statsData?.rankTitle && (
+              <span className="badge-tag" style={{ background: '#6366f1', color: '#fff', marginLeft: '8px' }}>
+                Level {statsData.level} • {statsData.rankTitle}
+              </span>
+            )}
           </h1>
           <p style={{ color: 'var(--text-secondary)', marginTop: '4px', fontSize: '0.92rem' }}>
-            MongoDB • Express • React • Node.js • Stopwatch Solve Timers • JWT Isolation
+            MongoDB • Express • React • Node.js • XP Engine • Spaced Repetition • JWT Isolation
           </p>
         </div>
 
@@ -57,6 +82,12 @@ export const Header = ({ onOpenAuthModal }) => {
               <div className="stat-num">{starredProblems}</div>
               <div className="stat-label">Starred</div>
             </div>
+            {statsData && (
+              <div className="stat-box" style={{ background: 'rgba(234, 179, 8, 0.12)', border: '1px solid rgba(234, 179, 8, 0.3)' }}>
+                <div className="stat-num" style={{ color: '#facc15' }}>🔥 {statsData.currentStreak}d</div>
+                <div className="stat-label" style={{ color: '#facc15' }}>Streak</div>
+              </div>
+            )}
           </div>
 
           {user ? (
@@ -73,6 +104,7 @@ export const Header = ({ onOpenAuthModal }) => {
                 </span>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                   {user.isGuest ? 'Guest Session' : (user.email || '@' + user.username)}
+                  {statsData?.totalXP !== undefined && ` • ${statsData.totalXP} XP`}
                 </span>
               </div>
               <button className="btn-auth-action" onClick={logout}>Logout</button>
