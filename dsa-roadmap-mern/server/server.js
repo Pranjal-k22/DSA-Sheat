@@ -9,6 +9,7 @@ const requestLogger = require('./middleware/requestLogger');
 const errorHandler = require('./middleware/errorHandler');
 
 const authV1Routes = require('./routes/auth.routes');
+const roadmapV1Routes = require('./routes/roadmap.routes');
 const authRoutes = require('./routes/authRoutes');
 const progressRoutes = require('./routes/progressRoutes');
 const noteRoutes = require('./routes/noteRoutes');
@@ -32,6 +33,7 @@ app.use(requestLogger);
 
 // API Routes
 app.use('/api/v1/auth', authV1Routes);
+app.use('/api/v1', roadmapV1Routes);
 app.use('/api/auth', authRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/notes', noteRoutes);
@@ -44,7 +46,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     frontend: 'http://localhost:3000',
     health: 'http://localhost:5000/api/health',
-    endpoints: ['/api/v1/auth', '/api/progress', '/api/notes', '/api/timers'],
+    endpoints: ['/api/v1/auth', '/api/v1/roadmaps', '/api/v1/problems', '/api/progress', '/api/notes', '/api/timers'],
     docs: 'http://localhost:5000/api/v1/docs'
   });
 });
