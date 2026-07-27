@@ -107,7 +107,7 @@ export const AuthProvider = ({ children }) => {
         authProvider: 'google',
         isGuest: false
       };
-      TokenManager.setAccessToken(`google_token_${Date.now()}`);
+      TokenManager.setAccessToken(`google_token_${mockGoogleUser.username}`);
       setUser(mockGoogleUser);
       return { success: true };
     }

@@ -56,6 +56,7 @@ app.use('/api/v1/ai', aiV1Routes);
 app.use('/api/v1/rooms', roomV1Routes);
 app.use('/api/v1/notifications', notificationV1Routes);
 app.use('/api/v1/reminders', notificationV1Routes);
+app.use('/api/v1/admin', adminV1Routes);
 app.use('/api/v1', roadmapV1Routes);
 app.use('/api/auth', authRoutes);
 app.use('/api/progress', progressRoutes);
@@ -93,6 +94,10 @@ const io = initSocketServer(server);
 // Initialize Notification Service Socket & Smart Scheduler
 NotificationService.setSocketIO(io);
 NotificationService.startSmartScheduler();
+
+// Initialize Admin Seeders
+AdminService.seedDefaultPrompts();
+AdminService.seedDefaultSettings();
 
 server.listen(PORT, () => {
   console.log(`🚀 Enterprise Express & Socket.IO Realtime Server running on http://localhost:${PORT}`);

@@ -21,8 +21,8 @@ const protect = async (req, res, next) => {
       return next();
     }
 
-    if (token.startsWith('token_') || token.startsWith('guest_token_')) {
-      const username = token.replace('token_', '').replace('guest_token_', 'guest_');
+    if (token.startsWith('token_') || token.startsWith('guest_token_') || token.startsWith('google_token_')) {
+      const username = token.replace('token_', '').replace('guest_token_', '').replace('google_token_', '');
       req.user = { id: username, username, name: username, avatar: '👨‍💻' };
       return next();
     }
