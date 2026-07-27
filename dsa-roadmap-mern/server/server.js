@@ -13,6 +13,7 @@ const roadmapV1Routes = require('./routes/roadmap.routes');
 const progressV1Routes = require('./routes/progress.routes');
 const timerV1Routes = require('./routes/timer.routes');
 const analyticsV1Routes = require('./routes/analytics.routes');
+const noteV1Routes = require('./routes/note.routes');
 const authRoutes = require('./routes/authRoutes');
 const progressRoutes = require('./routes/progressRoutes');
 const noteRoutes = require('./routes/noteRoutes');
@@ -39,6 +40,7 @@ app.use('/api/v1/auth', authV1Routes);
 app.use('/api/v1/progress', progressV1Routes);
 app.use('/api/v1/timer', timerV1Routes);
 app.use('/api/v1/analytics', analyticsV1Routes);
+app.use('/api/v1/notes', noteV1Routes);
 app.use('/api/v1', roadmapV1Routes);
 app.use('/api/auth', authRoutes);
 app.use('/api/progress', progressRoutes);
@@ -52,7 +54,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     frontend: 'http://localhost:3000',
     health: 'http://localhost:5000/api/health',
-    endpoints: ['/api/v1/auth', '/api/v1/roadmaps', '/api/v1/problems', '/api/v1/progress', '/api/v1/timer', '/api/v1/analytics', '/api/progress', '/api/notes', '/api/timers'],
+    endpoints: ['/api/v1/auth', '/api/v1/roadmaps', '/api/v1/problems', '/api/v1/progress', '/api/v1/timer', '/api/v1/analytics', '/api/v1/notes', '/api/progress', '/api/notes', '/api/timers'],
     docs: 'http://localhost:5000/api/v1/docs'
   });
 });
