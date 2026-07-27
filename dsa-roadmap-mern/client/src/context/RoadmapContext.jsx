@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
 import { tufRoadmapData } from '../data/roadmapData';
 import { roadmapApi } from '../api/roadmapApi';
+import { timerApi } from '../api/timerApi';
+import { timerEngine } from '../services/TimerEngine';
 
 const RoadmapContext = createContext();
 
@@ -34,6 +36,18 @@ export const RoadmapProvider = ({ children }) => {
   const toggleTheme = () => {
     setThemeMode(prev => (prev === 'light' ? 'dark' : 'light'));
   };
+
+  // Subscribe to timerEngine updates for zero-drift live display
+  useEffect(() => {
+    const unsubscribe = timerEngine.subscribe((activeTimerState) => {
+      if (activeTimerState) {
+        setActiveTimers({ [activeTimerState.problemId]: activeTimerState.isRunning });
+      } else {
+        setActiveTimers({});
+      }
+    });
+    return unsubscribe;
+  }, []);
 
   // Fetch dynamic roadmap & metadata from REST API
   useEffect(() => {
@@ -131,45 +145,34 @@ export const RoadmapProvider = ({ children }) => {
 
   const updateTimer = (problemId, seconds) => {
     setTimers(prev => ({ ...prev, [problemId]: seconds }));
-
-    fetch('/api/timers/update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ problemId, seconds })
-    }).catch(() => {});
+    timerApi.syncTimer(problemId, seconds).catch(() => {});
   };
 
   const toggleSolveTimer = (problemId) => {
-    if (activeTimers[problemId]) {
-      clearInterval(activeTimers[problemId]);
-      setActiveTimers(prev => {
-        const next = { ...prev };
-        delete next[problemId];
-        return next;
-      });
-      updateTimer(problemId, timers[problemId] || 0);
-    } else {
-      const intervalId = setInterval(() => {
-        setTimers(prev => {
-          const current = (prev[problemId] || 0) + 1;
-          return { ...prev, [problemId]: current };
-        });
-      }, 1000);
+    const isCurrentlyRunning = !!activeTimers[problemId];
 
-      setActiveTimers(prev => ({ ...prev, [problemId]: intervalId }));
+    if (isCurrentlyRunning) {
+      const elapsed = timerEngine.pauseTimer(problemId);
+      setActiveTimers({});
+      updateTimer(problemId, elapsed);
+      timerApi.pauseTimer(problemId, elapsed).catch(() => {});
+    } else {
+      const currentVal = timers[problemId] || 0;
+      timerEngine.startTimer(problemId, currentVal);
+      setActiveTimers({ [problemId]: true });
+      timerApi.startTimer(problemId).catch(() => {});
     }
   };
 
   const resetSolveTimer = (problemId) => {
-    if (activeTimers[problemId]) {
-      clearInterval(activeTimers[problemId]);
-      setActiveTimers(prev => {
-        const next = { ...prev };
-        delete next[problemId];
-        return next;
-      });
-    }
+    timerEngine.resetTimer(problemId);
+    setActiveTimers({});
     updateTimer(problemId, 0);
+    timerApi.resetTimer(problemId).catch(() => {});
+  };
+
+  const getProblemSeconds = (problemId) => {
+    return timerEngine.getElapsedSeconds(problemId, timers);
   };
 
   return (
@@ -180,6 +183,7 @@ export const RoadmapProvider = ({ children }) => {
       progress,
       notes,
       timers,
+      getProblemSeconds,
       searchQuery,
       setSearchQuery,
       activeFilter,

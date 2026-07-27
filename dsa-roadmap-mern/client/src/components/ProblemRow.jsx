@@ -1,6 +1,6 @@
 import React from 'react';
 import { useRoadmap } from '../context/RoadmapContext';
-import { useAuth } from '../context/AuthContext';
+import { progressApi } from '../api/progressApi';
 
 function getPlatformInfo(url) {
   if (!url) return null;
@@ -20,35 +20,48 @@ function formatTime(seconds) {
 }
 
 export const ProblemRow = ({ problem, problemId, onOpenNote }) => {
-  const { user } = useAuth();
-  const { progress, notes, timers, updateProgress, activeTimers, toggleSolveTimer, resetSolveTimer } = useRoadmap();
+  const { progress, notes, updateProgress, activeTimers, toggleSolveTimer, resetSolveTimer, getProblemSeconds } = useRoadmap();
 
-  const currentStatus = progress[problemId] || problem.status || 'todo';
-  const noteData = notes[problemId];
+  const currentStatus = progress[problemId] || progress[problem.legacyId] || problem.status || 'todo';
+  const noteData = notes[problemId] || notes[problem.legacyId];
   const hasNote = !!(noteData && (typeof noteData === 'string' ? noteData.trim() : (noteData.content && noteData.content.trim())));
-  const timerSeconds = timers[problemId] || 0;
-  const isTimerRunning = !!activeTimers[problemId];
+  const timerSeconds = getProblemSeconds ? getProblemSeconds(problemId) : 0;
+  const isTimerRunning = !!(activeTimers[problemId] || activeTimers[problem.legacyId]);
 
-  const rawLinks = [problem.link1, problem.link2, problem.link3].filter(Boolean);
+  const rawLinks = [problem.link1 || problem.url, problem.link2, problem.link3].filter(Boolean);
   const primaryUrl = rawLinks[0] || '';
+
+  const isSolved = currentStatus === 'completed' || currentStatus === 'SOLVED' || currentStatus === 'OPTIMIZED' || currentStatus === 'MASTERED';
 
   const handleCheckbox = (e) => {
     updateProgress(problemId, e.target.checked ? 'completed' : 'todo');
   };
 
+  const handleLinkClick = (url) => {
+    const isYoutube = url.includes('youtube.com') || url.includes('youtu.be');
+    progressApi.recordEvent(problem.slug || problemId, isYoutube ? 'VIDEO_VIEWED' : 'SOLUTION_VIEWED', { url }).catch(() => {});
+  };
+
   return (
-    <tr class={`status-${currentStatus}-row`}>
+    <tr className={`status-${currentStatus}-row`}>
       <td style={{ width: '44px', textAlign: 'center' }}>
         <input
           type="checkbox"
-          checked={currentStatus === 'completed'}
+          checked={isSolved}
           onChange={handleCheckbox}
           style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#10b981' }}
         />
       </td>
       <td>
         {primaryUrl ? (
-          <a href={primaryUrl} target="_blank" rel="noopener noreferrer" class="problem-title-link" title={primaryUrl}>
+          <a
+            href={primaryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="problem-title-link"
+            title={primaryUrl}
+            onClick={() => handleLinkClick(primaryUrl)}
+          >
             {problem.name} 🔗
           </a>
         ) : (
@@ -56,40 +69,49 @@ export const ProblemRow = ({ problem, problemId, onOpenNote }) => {
         )}
       </td>
       <td>
-        <span class={`diff-badge diff-${problem.difficulty}`}>{problem.difficulty}</span>
+        <span className={`diff-badge diff-${problem.difficulty}`}>{problem.difficulty}</span>
       </td>
       <td>
         <select
-          class="status-select"
+          className="status-select"
           value={currentStatus}
           onChange={(e) => updateProgress(problemId, e.target.value)}
         >
           <option value="todo">⏳ To Do</option>
           <option value="completed">✅ Solved</option>
+          <option value="OPTIMIZED">🚀 Optimized</option>
+          <option value="MASTERED">👑 Mastered</option>
           <option value="revision">🔄 Revision</option>
           <option value="starred">⭐ Starred</option>
         </select>
       </td>
       <td>
-        <div class="timer-widget">
-          <span class="timer-display">{formatTime(timerSeconds)}</span>
-          <button class="timer-btn" onClick={() => toggleSolveTimer(problemId)} title={isTimerRunning ? 'Pause Timer' : 'Start Timer'}>
+        <div className="timer-widget">
+          <span className="timer-display">{formatTime(timerSeconds)}</span>
+          <button className="timer-btn" onClick={() => toggleSolveTimer(problemId)} title={isTimerRunning ? 'Pause Timer' : 'Start Timer'}>
             {isTimerRunning ? '⏸️' : '▶️'}
           </button>
-          <button class="timer-btn" onClick={() => resetSolveTimer(problemId)} title="Reset Timer">🔄</button>
+          <button className="timer-btn" onClick={() => resetSolveTimer(problemId)} title="Reset Timer">🔄</button>
         </div>
       </td>
       <td>
-        <button class={`btn-note ${hasNote ? 'has-note' : ''}`} onClick={() => onOpenNote(problemId, problem.name)}>
+        <button className={`btn-note ${hasNote ? 'has-note' : ''}`} onClick={() => onOpenNote(problemId, problem.name)}>
           {hasNote ? '📝 Note Saved' : '➕ Note'}
         </button>
       </td>
       <td>
-        <div class="link-group">
+        <div className="link-group">
           {rawLinks.map((url, i) => {
             const info = getPlatformInfo(url);
             return info ? (
-              <a key={i} href={url} target="_blank" rel="noopener noreferrer" class={`link-btn ${info.cls}`}>
+              <a
+                key={i}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`link-btn ${info.cls}`}
+                onClick={() => handleLinkClick(url)}
+              >
                 {info.label}
               </a>
             ) : null;
