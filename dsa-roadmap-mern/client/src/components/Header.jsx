@@ -4,7 +4,7 @@ import { useRoadmap } from '../context/RoadmapContext';
 import { analyticsApi } from '../api/analyticsApi';
 import { NotificationBell } from './NotificationBell';
 
-export const Header = ({ onOpenAuthModal, onOpenNotificationCenter }) => {
+export const Header = ({ onOpenAuthModal, onOpenNotificationCenter, onOpenAdminConsole }) => {
   const { user, logout } = useAuth();
   const { roadmapData, progress, themeMode, toggleTheme } = useRoadmap();
   const [statsData, setStatsData] = useState(null);
@@ -28,22 +28,26 @@ export const Header = ({ onOpenAuthModal, onOpenNotificationCenter }) => {
   let revisionProblems = 0;
   let starredProblems = 0;
 
-  roadmapData.forEach((sec, secIdx) => {
-    sec.topics.forEach((topic, topIdx) => {
-      topic.problems.forEach((prob, probIdx) => {
-        const id = prob.id || prob.legacyId || `prob_s${secIdx}_t${topIdx}_p${probIdx}`;
-        const currentStatus = progress[id] || progress[prob.legacyId] || prob.status || 'todo';
-        totalProblems++;
-        if (currentStatus === 'completed' || currentStatus === 'SOLVED' || currentStatus === 'OPTIMIZED' || currentStatus === 'MASTERED') {
-          completedProblems++;
-        } else if (currentStatus === 'revision') {
-          revisionProblems++;
-        } else if (currentStatus === 'starred') {
-          starredProblems++;
-        }
+  if (Array.isArray(roadmapData)) {
+    roadmapData.forEach((sec, secIdx) => {
+      if (!sec.topics) return;
+      sec.topics.forEach((topic, topIdx) => {
+        if (!topic.problems) return;
+        topic.problems.forEach((prob, probIdx) => {
+          const id = prob.id || prob.legacyId || `prob_s${secIdx}_t${topIdx}_p${probIdx}`;
+          const currentStatus = progress[id] || progress[prob.legacyId] || prob.status || 'todo';
+          totalProblems++;
+          if (currentStatus === 'completed' || currentStatus === 'SOLVED' || currentStatus === 'OPTIMIZED' || currentStatus === 'MASTERED') {
+            completedProblems++;
+          } else if (currentStatus === 'revision') {
+            revisionProblems++;
+          } else if (currentStatus === 'starred') {
+            starredProblems++;
+          }
+        });
       });
     });
-  });
+  }
 
   const pct = totalProblems > 0 ? Math.round((completedProblems / totalProblems) * 100) : 0;
 
@@ -71,6 +75,27 @@ export const Header = ({ onOpenAuthModal, onOpenNotificationCenter }) => {
           </button>
 
           <NotificationBell user={user} onOpenNotificationCenter={onOpenNotificationCenter} />
+
+          <button
+            className="btn-admin-console"
+            onClick={onOpenAdminConsole}
+            style={{
+              background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '8px 14px',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)'
+            }}
+          >
+            🛡️ Admin Console
+          </button>
 
           <div className="stats-row">
             <div className="stat-box solved">

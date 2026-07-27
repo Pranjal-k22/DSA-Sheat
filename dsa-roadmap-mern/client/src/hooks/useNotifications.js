@@ -14,7 +14,7 @@ export function useNotifications(user) {
     setLoading(true);
     try {
       const res = await notificationApi.getNotifications(1, 30, currentFilter);
-      if (res.success && res.data) {
+      if (res && res.success && res.data) {
         setNotifications(res.data.notifications || []);
         setUnreadCount(res.data.unreadCount || 0);
       }

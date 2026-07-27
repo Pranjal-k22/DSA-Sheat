@@ -8,6 +8,7 @@ import { SessionExpiredModal } from './components/auth/SessionExpiredModal';
 import { AIAssistantDrawer } from './components/AIAssistantDrawer';
 import { StudyRoomModal } from './components/StudyRoomModal';
 import { NotificationCenter } from './components/NotificationCenter';
+import { AdminDashboard } from './components/AdminDashboard';
 import { useRoadmap } from './context/RoadmapContext';
 import { useAuth } from './context/AuthContext';
 
@@ -19,6 +20,7 @@ export function AppContent() {
   const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
   const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
   const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
+  const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
 
   const handleOpenNote = (id, name) => {
     setActiveNote({ id, name });
@@ -29,13 +31,14 @@ export function AppContent() {
       <Header
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onOpenNotificationCenter={() => setIsNotificationCenterOpen(true)}
+        onOpenAdminConsole={() => setIsAdminDashboardOpen(true)}
       />
       <ControlsBar />
 
       <div id="sheet-content">
-        {roadmapData.map((sec, secIdx) => (
+        {Array.isArray(roadmapData) && roadmapData.map((sec, secIdx) => (
           <StepAccordion
-            key={sec.sectionId}
+            key={sec.sectionId || secIdx}
             section={sec}
             secIdx={secIdx}
             defaultOpen={secIdx === 0}
@@ -92,6 +95,7 @@ export function AppContent() {
       <AIAssistantDrawer isOpen={isAiDrawerOpen} onClose={() => setIsAiDrawerOpen(false)} />
       <StudyRoomModal isOpen={isRoomModalOpen} onClose={() => setIsRoomModalOpen(false)} />
       <NotificationCenter user={user} isOpen={isNotificationCenterOpen} onClose={() => setIsNotificationCenterOpen(false)} />
+      <AdminDashboard user={user} isOpen={isAdminDashboardOpen} onClose={() => setIsAdminDashboardOpen(false)} />
       <SessionExpiredModal />
     </div>
   );
