@@ -3,6 +3,12 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
 
+const parseCookies = require('./middleware/cookieParser');
+const requestId = require('./middleware/requestId');
+const requestLogger = require('./middleware/requestLogger');
+const errorHandler = require('./middleware/errorHandler');
+
+const authV1Routes = require('./routes/auth.routes');
 const authRoutes = require('./routes/authRoutes');
 const progressRoutes = require('./routes/progressRoutes');
 const noteRoutes = require('./routes/noteRoutes');
@@ -14,11 +20,18 @@ const PORT = process.env.PORT || 5000;
 // Connect Database
 connectDB();
 
-// Middleware
-app.use(cors());
+// Core Middleware
+app.use(cors({
+  origin: true,
+  credentials: true
+}));
 app.use(express.json());
+app.use(parseCookies);
+app.use(requestId);
+app.use(requestLogger);
 
 // API Routes
+app.use('/api/v1/auth', authV1Routes);
 app.use('/api/auth', authRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/notes', noteRoutes);
@@ -27,17 +40,27 @@ app.use('/api/timers', timerRoutes);
 app.get('/', (req, res) => {
   res.json({
     status: 'ok',
-    service: 'DSA Roadmap MERN API Server',
+    service: 'DSA Roadmap MERN Enterprise API Server',
+    version: '2.0.0',
     frontend: 'http://localhost:3000',
     health: 'http://localhost:5000/api/health',
-    endpoints: ['/api/auth', '/api/progress', '/api/notes', '/api/timers']
+    endpoints: ['/api/v1/auth', '/api/progress', '/api/notes', '/api/timers'],
+    docs: 'http://localhost:5000/api/v1/docs'
   });
+});
+
+app.get('/api/v1/docs', (req, res) => {
+  const openapiSpec = require('./docs/openapi.json');
+  res.json(openapiSpec);
 });
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'DSA Roadmap MERN API Backend Running 🚀', timestamp: new Date() });
 });
 
+// Central Error Handling Middleware
+app.use(errorHandler);
+
 app.listen(PORT, () => {
-  console.log(`🚀 Express Backend Server running on http://localhost:${PORT}`);
+  console.log(`🚀 Enterprise Express Backend Server running on http://localhost:${PORT}`);
 });
