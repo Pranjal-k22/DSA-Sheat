@@ -19,7 +19,9 @@ function initSocketServer(httpServer) {
 
   io.on('connection', (socket) => {
     const user = socket.user;
-    console.log(`⚡ Realtime Socket Connected: ${user.username} (${socket.id})`);
+    const userChannel = `user_${user.id || user.username}`;
+    socket.join(userChannel);
+    console.log(`⚡ Realtime Socket Connected: ${user.username} (${socket.id}) [Room: ${userChannel}]`);
 
     // 1. JOIN ROOM
     socket.on('join_room', async ({ roomId, username }) => {
