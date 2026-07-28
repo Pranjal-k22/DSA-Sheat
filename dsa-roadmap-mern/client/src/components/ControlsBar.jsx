@@ -3,6 +3,8 @@ import { useRoadmap } from '../context/RoadmapContext';
 
 export const ControlsBar = () => {
   const {
+    roadmapData,
+    progress,
     searchQuery,
     setSearchQuery,
     activeFilter,
@@ -15,25 +17,55 @@ export const ControlsBar = () => {
     tagsList
   } = useRoadmap();
 
+  let counts = { all: 0, completed: 0, revision: 0, starred: 0, todo: 0 };
+  if (Array.isArray(roadmapData)) {
+    roadmapData.forEach((sec, secIdx) => {
+      if (!sec.topics) return;
+      sec.topics.forEach((topic, topIdx) => {
+        if (!topic.problems) return;
+        topic.problems.forEach((prob, probIdx) => {
+          const id = prob.id || prob.legacyId || `prob_s${secIdx}_t${topIdx}_p${probIdx}`;
+          const currentStatus = progress[id] || progress[prob.legacyId] || prob.status || 'todo';
+          counts.all++;
+          if (currentStatus === 'completed' || currentStatus === 'SOLVED' || currentStatus === 'OPTIMIZED' || currentStatus === 'MASTERED') {
+            counts.completed++;
+          } else if (currentStatus === 'revision') {
+            counts.revision++;
+          } else if (currentStatus === 'starred') {
+            counts.starred++;
+          } else {
+            counts.todo++;
+          }
+        });
+      });
+    });
+  }
+
   return (
-    <div className="controls-bar" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', width: '100%' }}>
-        <div className="search-box" style={{ flex: 1, minWidth: '280px' }}>
+    <div className="controls-bar-wrapper">
+      <div className="controls-top-row">
+        <div className="search-box">
           <span className="search-icon">🔍</span>
           <input
+            id="search-input"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search patterns, steps, or problems (e.g. Sliding Window, Kadane, Binary Search)..."
+            placeholder="Search patterns, steps, topics or problems (e.g. Sliding Window, Kadane, Binary Search)..."
           />
+          {searchQuery && (
+            <button className="search-clear-btn" onClick={() => setSearchQuery('')} title="Clear search">
+              ✕
+            </button>
+          )}
+          <span className="search-shortcut-badge">Ctrl+K</span>
         </div>
 
         {/* Target Company Filter Dropdown */}
         <select
           value={selectedCompany}
           onChange={(e) => setSelectedCompany(e.target.value)}
-          className="status-select"
-          style={{ width: '180px', padding: '10px 14px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', borderRadius: '8px' }}
+          className="custom-select"
         >
           <option value="all">🏢 All Companies</option>
           {companiesList.length > 0 ? (
@@ -49,8 +81,7 @@ export const ControlsBar = () => {
         <select
           value={selectedTag}
           onChange={(e) => setSelectedTag(e.target.value)}
-          className="status-select"
-          style={{ width: '180px', padding: '10px 14px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', borderRadius: '8px' }}
+          className="custom-select"
         >
           <option value="all">🏷️ All Pattern Tags</option>
           {tagsList.length > 0 ? (
@@ -63,20 +94,21 @@ export const ControlsBar = () => {
         </select>
       </div>
 
-      <div className="filter-buttons">
+      <div className="filter-buttons-row">
         {[
-          { id: 'all', label: 'All Steps' },
-          { id: 'completed', label: '✅ Solved' },
-          { id: 'revision', label: '🔄 Revision' },
-          { id: 'starred', label: '⭐ Starred' },
-          { id: 'todo', label: '⏳ To Do' }
+          { id: 'all', label: 'All Steps', count: counts.all },
+          { id: 'completed', label: '✅ Solved', count: counts.completed },
+          { id: 'revision', label: '🔄 Revision', count: counts.revision },
+          { id: 'starred', label: '⭐ Starred', count: counts.starred },
+          { id: 'todo', label: '⏳ To Do', count: counts.todo }
         ].map(filter => (
           <button
             key={filter.id}
             className={`filter-btn ${activeFilter === filter.id ? 'active' : ''}`}
             onClick={() => setActiveFilter(filter.id)}
           >
-            {filter.label}
+            <span>{filter.label}</span>
+            <span className="filter-count-badge">{filter.count}</span>
           </button>
         ))}
       </div>

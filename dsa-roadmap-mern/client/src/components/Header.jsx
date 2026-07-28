@@ -59,61 +59,49 @@ export const Header = ({ onOpenAuthModal, onOpenNotificationCenter, onOpenAdminC
             ⚡ Pattern DSA Roadmap MERN
             <span className="badge-tag">TakeUForward Spec</span>
             {statsData?.rankTitle && (
-              <span className="badge-tag" style={{ background: '#6366f1', color: '#fff', marginLeft: '8px' }}>
-                Level {statsData.level} • {statsData.rankTitle}
+              <span className="badge-tag badge-level">
+                👑 Level {statsData.level} • {statsData.rankTitle}
               </span>
             )}
           </h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '4px', fontSize: '0.92rem' }}>
-            MongoDB • Express • React • Node.js • XP Engine • Spaced Repetition • JWT Isolation
-          </p>
+          <div className="header-subtitle">
+            <span>Enterprise Problem Solving Platform</span>
+            <span className="tech-tag">MongoDB</span>
+            <span className="tech-tag">Express</span>
+            <span className="tech-tag">React</span>
+            <span className="tech-tag">Node.js</span>
+            <span className="tech-tag">XP Engine</span>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="btn-theme-toggle" onClick={toggleTheme}>
-            {themeMode === 'light' ? '☀️ Light Mode' : '🌙 Dark Mode'}
+        <div className="header-actions">
+          <button className="btn-theme-toggle" onClick={toggleTheme} title="Toggle Dark/Light Mode">
+            {themeMode === 'light' ? '☀️ Light' : '🌙 Dark'}
           </button>
 
           <NotificationBell user={user} onOpenNotificationCenter={onOpenNotificationCenter} />
 
-          <button
-            className="btn-admin-console"
-            onClick={onOpenAdminConsole}
-            style={{
-              background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '8px 14px',
-              fontSize: '0.88rem',
-              fontWeight: '700',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)'
-            }}
-          >
+          <button className="btn-admin-console" onClick={onOpenAdminConsole}>
             🛡️ Admin Console
           </button>
 
           <div className="stats-row">
-            <div className="stat-box solved">
+            <div className="stat-box solved" title="Total Solved Problems">
               <div className="stat-num">{completedProblems}</div>
               <div className="stat-label">Solved</div>
             </div>
-            <div className="stat-box revision">
+            <div className="stat-box revision" title="Problems set for Revision">
               <div className="stat-num">{revisionProblems}</div>
               <div className="stat-label">Revision</div>
             </div>
-            <div className="stat-box starred">
+            <div className="stat-box starred" title="Starred Problems">
               <div className="stat-num">{starredProblems}</div>
               <div className="stat-label">Starred</div>
             </div>
             {statsData && (
-              <div className="stat-box" style={{ background: 'rgba(234, 179, 8, 0.12)', border: '1px solid rgba(234, 179, 8, 0.3)' }}>
-                <div className="stat-num" style={{ color: '#facc15' }}>🔥 {statsData.currentStreak}d</div>
-                <div className="stat-label" style={{ color: '#facc15' }}>Streak</div>
+              <div className="stat-box streak" title="Current Daily Streak">
+                <div className="stat-num" style={{ color: '#f59e0b' }}>🔥 {statsData.currentStreak}d</div>
+                <div className="stat-label" style={{ color: '#f59e0b' }}>Streak</div>
               </div>
             )}
           </div>
@@ -146,7 +134,7 @@ export const Header = ({ onOpenAuthModal, onOpenNotificationCenter, onOpenAdminC
       <div className="progress-container">
         <div className="progress-header">
           <span>Overall Roadmap Completion</span>
-          <span>{completedProblems} of {totalProblems} Solved ({pct}%)</span>
+          <span>{completedProblems} / {totalProblems} Solved ({pct}%)</span>
         </div>
         <div className="progress-bar-bg">
           <div className="progress-bar-fill" style={{ width: `${pct}%` }}></div>

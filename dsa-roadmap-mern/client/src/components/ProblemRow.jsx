@@ -43,33 +43,45 @@ export const ProblemRow = ({ problem, problemId, onOpenNote }) => {
   };
 
   return (
-    <tr className={`status-${currentStatus}-row`}>
-      <td style={{ width: '44px', textAlign: 'center' }}>
+    <tr className={`status-${currentStatus.toLowerCase()}-row`}>
+      <td style={{ width: '48px', textAlign: 'center' }}>
         <input
           type="checkbox"
           checked={isSolved}
           onChange={handleCheckbox}
-          style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#10b981' }}
+          style={{ width: '19px', height: '19px', cursor: 'pointer', accentColor: '#10b981' }}
+          title={isSolved ? 'Mark as To Do' : 'Mark as Solved'}
         />
       </td>
       <td>
-        {primaryUrl ? (
-          <a
-            href={primaryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="problem-title-link"
-            title={primaryUrl}
-            onClick={() => handleLinkClick(primaryUrl)}
-          >
-            {problem.name} 🔗
-          </a>
-        ) : (
-          <strong>{problem.name}</strong>
-        )}
+        <div>
+          {primaryUrl ? (
+            <a
+              href={primaryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="problem-title-link"
+              title={primaryUrl}
+              onClick={() => handleLinkClick(primaryUrl)}
+            >
+              {problem.name} 🔗
+            </a>
+          ) : (
+            <strong>{problem.name}</strong>
+          )}
+          {Array.isArray(problem.companies) && problem.companies.length > 0 && (
+            <div style={{ display: 'flex', gap: '4px', marginTop: '4px', flexWrap: 'wrap' }}>
+              {problem.companies.slice(0, 3).map((comp, idx) => (
+                <span key={idx} className="tech-tag" style={{ fontSize: '0.68rem', padding: '1px 6px' }}>🏢 {comp}</span>
+              ))}
+            </div>
+          )}
+        </div>
       </td>
       <td>
-        <span className={`diff-badge diff-${problem.difficulty}`}>{problem.difficulty}</span>
+        <span className={`diff-badge diff-${problem.difficulty}`}>
+          <span style={{ fontSize: '0.6rem' }}>●</span> {problem.difficulty}
+        </span>
       </td>
       <td>
         <select
@@ -87,6 +99,7 @@ export const ProblemRow = ({ problem, problemId, onOpenNote }) => {
       </td>
       <td>
         <div className="timer-widget">
+          {isTimerRunning && <span className="timer-active-dot" title="Timer is active"></span>}
           <span className="timer-display">{formatTime(timerSeconds)}</span>
           <button className="timer-btn" onClick={() => toggleSolveTimer(problemId)} title={isTimerRunning ? 'Pause Timer' : 'Start Timer'}>
             {isTimerRunning ? '⏸️' : '▶️'}

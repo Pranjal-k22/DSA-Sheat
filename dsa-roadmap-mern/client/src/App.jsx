@@ -22,6 +22,18 @@ export function AppContent() {
   const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
   const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
 
+  React.useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const searchInput = document.getElementById('search-input');
+        if (searchInput) searchInput.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const handleOpenNote = (id, name) => {
     setActiveNote({ id, name });
   };
@@ -48,43 +60,19 @@ export function AppContent() {
       </div>
 
       {/* Floating Action Buttons */}
-      <div style={{ position: 'fixed', bottom: '24px', right: '24px', display: 'flex', flexDirection: 'column', gap: '12px', zIndex: 99 }}>
+      <div className="fab-container">
         <button
+          className="fab-btn fab-btn-rooms"
           onClick={() => setIsRoomModalOpen(true)}
-          style={{
-            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '30px',
-            padding: '12px 20px',
-            fontWeight: 700,
-            fontSize: '0.92rem',
-            cursor: 'pointer',
-            boxShadow: '0 8px 24px rgba(16, 185, 129, 0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
+          title="Open Collaborative Study Rooms"
         >
           👥 Live Study Rooms
         </button>
 
         <button
+          className="fab-btn fab-btn-ai"
           onClick={() => setIsAiDrawerOpen(true)}
-          style={{
-            background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '30px',
-            padding: '12px 20px',
-            fontWeight: 700,
-            fontSize: '0.92rem',
-            cursor: 'pointer',
-            boxShadow: '0 8px 24px rgba(99, 102, 241, 0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
+          title="Open AI Mentor & Code Reviewer"
         >
           🤖 AI Mentor & Code Reviewer
         </button>
